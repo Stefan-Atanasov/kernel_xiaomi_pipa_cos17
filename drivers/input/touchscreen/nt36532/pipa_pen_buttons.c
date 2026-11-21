@@ -44,9 +44,9 @@
 static int far_mode = 1;
 module_param(far_mode, int, 0644);
 MODULE_PARM_DESC(far_mode, "pen away: 0 = buttons off, 1 = page down/up, 2 = stylus buttons, 3 = custom (F21/F22)");
-static int long_ms = 380;
+static int long_ms = 500;
 module_param(long_ms, int, 0644);
-MODULE_PARM_DESC(long_ms, "hold time of a long press (ms)");
+MODULE_PARM_DESC(long_ms, "hold time of a long press (ms; v9.3 default 500, HyperOS 380)");
 static int double_ms;
 module_param(double_ms, int, 0644);
 MODULE_PARM_DESC(double_ms, "far_mode 3: wait this long for a second press (ms, 0 = no double press)");
@@ -218,10 +218,10 @@ static bool pp_filter(struct input_handle *handle, unsigned int type, unsigned i
 			}
 		} else {
 			state[b] = ST_FAR;
-			mod_timer(&long_timer[b], jiffies + msecs_to_jiffies(long_ms > 0 ? long_ms : 380));
+			mod_timer(&long_timer[b], jiffies + msecs_to_jiffies(long_ms > 0 ? long_ms : 500));
 		}
 	} else if (value == 0) {
-		bool quick = time_before(jiffies, t_down[b] + msecs_to_jiffies(long_ms > 0 ? long_ms : 380));
+		bool quick = time_before(jiffies, t_down[b] + msecs_to_jiffies(long_ms > 0 ? long_ms : 500));
 
 		if (near_down[b]) {
 			if (vdev) {
