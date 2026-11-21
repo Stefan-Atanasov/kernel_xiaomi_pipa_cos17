@@ -22,6 +22,9 @@
  * - a short press that is a stylus-button press (near the screen; away in far_mode 2) also gives KEY_F13 (front) /
  *   KEY_F14 (back): the ROM sends it to the OPPO apps as an OPPO pencil click (IPeManager PENCIL_DOUBLE_CLICK /
  *   PENCIL_SINGLE_CLICK: Notes switches pen and eraser). Apps that read stylus buttons are not changed.
+ * - near_keys 1 (hi14, BUGS 166): a near press is also held as BTN_STYLUS/BTN_STYLUS2 on the virtual device for as
+ *   long as the button is down. pipa_pen_buttons.kl maps them to STYLUS_BUTTON_PRIMARY/SECONDARY key events: apps
+ *   that wait for those key events (StarNotes) worked up to v9.1, when the Bluetooth keys reached Android directly.
  * HyperOS: MiuiStylusShortcutManager, LONG_PRESS_TIME_OUT 380 ms, long PAGE_UP = screenshot, long PAGE_DOWN =
  * quick note. Public pipa trees ignore the Bluetooth keys (LineageOS sm8250-common 3ea0dc949a).
  */
@@ -43,6 +46,9 @@ MODULE_PARM_DESC(long_ms, "hold time of a long press (ms)");
 static int double_ms;
 module_param(double_ms, int, 0644);
 MODULE_PARM_DESC(double_ms, "far_mode 3: wait this long for a second press (ms, 0 = no double press)");
+static int near_keys = 1;
+module_param(near_keys, int, 0644);
+MODULE_PARM_DESC(near_keys, "pen near: also hold BTN_STYLUS/BTN_STYLUS2 on the virtual device while pressed (STYLUS_BUTTON key events for apps, as up to v9.1)");
 static int range_ms = 150;
 module_param(range_ms, int, 0644);
 MODULE_PARM_DESC(range_ms, "the pen counts as near for this time after its last display frame (ms)");
@@ -64,6 +70,7 @@ static bool seen_frame;
 static int state[B_NUM];
 static struct timer_list long_timer[B_NUM], dbl_timer[B_NUM];
 static bool pend[B_NUM];   /* far_mode 3: a short press waits for a second one */
+static bool near_down[B_NUM];   /* near press: the stylus key is held on the virtual device */
 static bool tail[B_NUM];   /* a press of the Bluetooth path ended: the display still shows it for a few frames */
 static unsigned long t_down[B_NUM];
 static struct input_dev *vdev;
@@ -175,6 +182,11 @@ static bool pp_filter(struct input_handle *handle, unsigned int type, unsigned i
 		t_down[b] = jiffies;
 		if (far_mode <= 0 || pen_near()) {
 			state[b] = ST_NEAR;
+			if (near_keys > 0 && vdev) {
+				input_report_key(vdev, stylus_code[b], 1);
+				input_sync(vdev);
+				near_down[b] = true;
+			}
 		} else {
 			state[b] = ST_FAR;
 			mod_timer(&long_timer[b], jiffies + msecs_to_jiffies(long_ms > 0 ? long_ms : 380));
@@ -182,6 +194,13 @@ static bool pp_filter(struct input_handle *handle, unsigned int type, unsigned i
 	} else if (value == 0) {
 		bool quick = time_before(jiffies, t_down[b] + msecs_to_jiffies(long_ms > 0 ? long_ms : 380));
 
+		if (near_down[b]) {
+			if (vdev) {
+				input_report_key(vdev, stylus_code[b], 0);
+				input_sync(vdev);
+			}
+			near_down[b] = false;
+		}
 		if (state[b] == ST_NEAR && quick)
 			vkey(click_code[b]);
 		if (state[b] >= ST_FAR)
