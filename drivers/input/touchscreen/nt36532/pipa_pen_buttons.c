@@ -25,6 +25,10 @@
  * - near_keys 1 (hi14, BUGS 166): a near press is also held as BTN_STYLUS/BTN_STYLUS2 on the virtual device for as
  *   long as the button is down. pipa_pen_buttons.kl maps them to STYLUS_BUTTON_PRIMARY/SECONDARY key events: apps
  *   that wait for those key events (StarNotes) worked up to v9.1, when the Bluetooth keys reached Android directly.
+ * - hi15 (BUGS 169): a press is near when the display saw the pen in the last range_ms (800 ms; 150 ms in hi12-hi14
+ *   counted a short lift between strokes as away). late_near 1: a far press becomes a near press (no page key, no long
+ *   action, stylus button held) when the display sees the pen before long_ms: press, then bring the pen down to erase
+ *   (hi12-hi14 wrote ink, then opened Quick Note at 380 ms). pp_disconnect releases a held stylus button.
  * HyperOS: MiuiStylusShortcutManager, LONG_PRESS_TIME_OUT 380 ms, long PAGE_UP = screenshot, long PAGE_DOWN =
  * quick note. Public pipa trees ignore the Bluetooth keys (LineageOS sm8250-common 3ea0dc949a).
  */
@@ -49,9 +53,12 @@ MODULE_PARM_DESC(double_ms, "far_mode 3: wait this long for a second press (ms, 
 static int near_keys = 1;
 module_param(near_keys, int, 0644);
 MODULE_PARM_DESC(near_keys, "pen near: also hold BTN_STYLUS/BTN_STYLUS2 on the virtual device while pressed (STYLUS_BUTTON key events for apps, as up to v9.1)");
-static int range_ms = 150;
+static int range_ms = 800;
 module_param(range_ms, int, 0644);
-MODULE_PARM_DESC(range_ms, "the pen counts as near for this time after its last display frame (ms)");
+MODULE_PARM_DESC(range_ms, "the pen counts as near for this time after its last display frame (ms; hi15: 800, was 150)");
+static int late_near = 1;
+module_param(late_near, int, 0644);
+MODULE_PARM_DESC(late_near, "a press that started with the pen away becomes a near press when the display sees the pen before the long press fires (hi15)");
 
 enum { B_FRONT, B_BACK, B_NUM };
 enum { ST_IDLE, ST_NEAR, ST_FAR, ST_FAR_LONG };
@@ -75,10 +82,32 @@ static bool tail[B_NUM];   /* a press of the Bluetooth path ended: the display s
 static unsigned long t_down[B_NUM];
 static struct input_dev *vdev;
 
+/* hi15: a far press (not yet long) whose pen reaches the display becomes a near press; pp_lock held */
+static void late_to_near(int b)
+{
+	del_timer(&long_timer[b]);
+	state[b] = ST_NEAR;
+	if (near_keys > 0 && vdev && !near_down[b]) {
+		input_report_key(vdev, stylus_code[b], 1);
+		input_sync(vdev);
+		near_down[b] = true;
+	}
+}
+
 void pipa_pen_frame(void)
 {
+	unsigned long flags;
+	int b;
+
 	WRITE_ONCE(last_frame, jiffies);
 	WRITE_ONCE(seen_frame, true);
+	if (late_near <= 0 || (READ_ONCE(state[B_FRONT]) != ST_FAR && READ_ONCE(state[B_BACK]) != ST_FAR))
+		return;   /* the usual case: one load per frame */
+	spin_lock_irqsave(&pp_lock, flags);
+	for (b = 0; b < B_NUM; b++)
+		if (state[b] == ST_FAR)
+			late_to_near(b);
+	spin_unlock_irqrestore(&pp_lock, flags);
 }
 
 static bool pen_near(void)
@@ -273,6 +302,13 @@ static void pp_disconnect(struct input_handle *handle)
 		pend[b] = false;
 		tail[b] = false;
 		state[b] = ST_IDLE;
+		if (near_down[b]) {   /* hi15: never leave a stylus button held */
+			if (vdev) {
+				input_report_key(vdev, stylus_code[b], 0);
+				input_sync(vdev);
+			}
+			near_down[b] = false;
+		}
 	}
 	spin_unlock_irqrestore(&pp_lock, flags);
 }
