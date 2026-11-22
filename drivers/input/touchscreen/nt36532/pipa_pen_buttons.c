@@ -29,6 +29,11 @@
  *   counted a short lift between strokes as away). late_near 1: a far press becomes a near press (no page key, no long
  *   action, stylus button held) when the display sees the pen before long_ms: press, then bring the pen down to erase
  *   (hi12-hi14 wrote ink, then opened Quick Note at 380 ms). pp_disconnect releases a held stylus button.
+ * - near_mode 1 (hi16, BUGS 170): a near press is the page key instead (KEY_PAGEDOWN front / KEY_PAGEUP back, held for
+ *   the whole press, no stylus key, no OPPO click, no long action): the input of stock HyperOS, which has no pen .kl.
+ *   Apps made for the Xiaomi pen (Notein, StarNote) read the page keys also near the screen. The display still reports
+ *   its stylus buttons. The ROM sets near_mode per foreground app (Pipa Helper app list); a press keeps the mode it
+ *   started with. near_mode 0 (default) = hi15.
  * HyperOS: MiuiStylusShortcutManager, LONG_PRESS_TIME_OUT 380 ms, long PAGE_UP = screenshot, long PAGE_DOWN =
  * quick note. Public pipa trees ignore the Bluetooth keys (LineageOS sm8250-common 3ea0dc949a).
  */
@@ -53,6 +58,9 @@ MODULE_PARM_DESC(double_ms, "far_mode 3: wait this long for a second press (ms, 
 static int near_keys = 1;
 module_param(near_keys, int, 0644);
 MODULE_PARM_DESC(near_keys, "pen near: also hold BTN_STYLUS/BTN_STYLUS2 on the virtual device while pressed (STYLUS_BUTTON key events for apps, as up to v9.1)");
+static int near_mode;
+module_param(near_mode, int, 0644);
+MODULE_PARM_DESC(near_mode, "pen near: 0 = stylus buttons + OPPO click (default), 1 = page down/up held for the press, as HyperOS (hi16)");
 static int range_ms = 800;
 module_param(range_ms, int, 0644);
 MODULE_PARM_DESC(range_ms, "the pen counts as near for this time after its last display frame (ms; hi15: 800, was 150)");
@@ -78,20 +86,57 @@ static int state[B_NUM];
 static struct timer_list long_timer[B_NUM], dbl_timer[B_NUM];
 static bool pend[B_NUM];   /* far_mode 3: a short press waits for a second one */
 static bool near_down[B_NUM];   /* near press: the stylus key is held on the virtual device */
+static bool page_down[B_NUM];   /* near press in near_mode 1: the page key is held on the virtual device */
 static bool tail[B_NUM];   /* a press of the Bluetooth path ended: the display still shows it for a few frames */
 static unsigned long t_down[B_NUM];
 static struct input_dev *vdev;
+
+/* start of a near press: hold the page key (near_mode 1, pen really near) or the stylus key (near_keys); pp_lock held */
+static void near_hold(int b, bool page)
+{
+	if (!vdev)
+		return;
+	if (page) {
+		if (!page_down[b]) {
+			input_report_key(vdev, page_code[b], 1);
+			input_sync(vdev);
+			page_down[b] = true;
+		}
+	} else if (near_keys > 0 && !near_down[b]) {
+		input_report_key(vdev, stylus_code[b], 1);
+		input_sync(vdev);
+		near_down[b] = true;
+	}
+}
+
+/* end of a press: release what near_hold holds; returns true if it was a page key press; pp_lock held */
+static bool near_release(int b)
+{
+	bool was_page = page_down[b];
+
+	if (page_down[b]) {
+		if (vdev) {
+			input_report_key(vdev, page_code[b], 0);
+			input_sync(vdev);
+		}
+		page_down[b] = false;
+	}
+	if (near_down[b]) {
+		if (vdev) {
+			input_report_key(vdev, stylus_code[b], 0);
+			input_sync(vdev);
+		}
+		near_down[b] = false;
+	}
+	return was_page;
+}
 
 /* hi15: a far press (not yet long) whose pen reaches the display becomes a near press; pp_lock held */
 static void late_to_near(int b)
 {
 	del_timer(&long_timer[b]);
 	state[b] = ST_NEAR;
-	if (near_keys > 0 && vdev && !near_down[b]) {
-		input_report_key(vdev, stylus_code[b], 1);
-		input_sync(vdev);
-		near_down[b] = true;
-	}
+	near_hold(b, READ_ONCE(near_mode) == 1);   /* called from a display frame: the pen is near */
 }
 
 void pipa_pen_frame(void)
@@ -208,29 +253,22 @@ static bool pp_filter(struct input_handle *handle, unsigned int type, unsigned i
 
 	spin_lock_irqsave(&pp_lock, flags);
 	if (value == 1 && state[b] == ST_IDLE) {
+		bool near = pen_near();
+
 		t_down[b] = jiffies;
-		if (far_mode <= 0 || pen_near()) {
+		if (far_mode <= 0 || near) {
 			state[b] = ST_NEAR;
-			if (near_keys > 0 && vdev) {
-				input_report_key(vdev, stylus_code[b], 1);
-				input_sync(vdev);
-				near_down[b] = true;
-			}
+			/* far_mode 0 with the pen away: no page key (the user turned the buttons off away from the screen) */
+			near_hold(b, near && READ_ONCE(near_mode) == 1);
 		} else {
 			state[b] = ST_FAR;
 			mod_timer(&long_timer[b], jiffies + msecs_to_jiffies(long_ms > 0 ? long_ms : 500));
 		}
 	} else if (value == 0) {
 		bool quick = time_before(jiffies, t_down[b] + msecs_to_jiffies(long_ms > 0 ? long_ms : 500));
+		bool was_page = near_release(b);
 
-		if (near_down[b]) {
-			if (vdev) {
-				input_report_key(vdev, stylus_code[b], 0);
-				input_sync(vdev);
-			}
-			near_down[b] = false;
-		}
-		if (state[b] == ST_NEAR && quick)
+		if (state[b] == ST_NEAR && quick && !was_page)
 			vkey(click_code[b]);
 		if (state[b] >= ST_FAR)
 			tail[b] = true;
@@ -302,13 +340,7 @@ static void pp_disconnect(struct input_handle *handle)
 		pend[b] = false;
 		tail[b] = false;
 		state[b] = ST_IDLE;
-		if (near_down[b]) {   /* hi15: never leave a stylus button held */
-			if (vdev) {
-				input_report_key(vdev, stylus_code[b], 0);
-				input_sync(vdev);
-			}
-			near_down[b] = false;
-		}
+		near_release(b);   /* hi15/hi16: never leave a stylus button or a page key held */
 	}
 	spin_unlock_irqrestore(&pp_lock, flags);
 }
