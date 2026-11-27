@@ -1,6 +1,6 @@
 # Kernel for the ColorOS 17 port on Xiaomi Pad 6 (pipa)
 
-Kernel `walt-hi13` (Linux 4.19.325; port release v9.2) for the ColorOS 17 port on the Xiaomi Pad 6 (`pipa`, SM8250 / SD870). `walt-r6` is
+Kernel `walt-hi17` (Linux 4.19.325; port release v10) for the ColorOS 17 port on the Xiaomi Pad 6 (`pipa`, SM8250 / SD870). `walt-r6` is
 the beta5 release. r7: keypad input devices only while the keypad is attached (nanosic), no NV MAC wait for Wi-Fi
 (cnss2), `ovnet` virtual netdev for OPPO interconnect network sharing. r8: SukiSU-Ultra builtin `85d3b048` (v4.3.0
 level, manager 41100) with 4.19 compat, susfs priority-uid-filter backport. r8kpm: r8 + KPM (KernelPatch 0.14.0,
@@ -38,6 +38,12 @@ the keypad MCU sleeps at screen off. hi12: pen buttons once: display path = BTN_
 keys filtered by distance; far_mode 3 = custom short / double press actions (KEY_F19-F22), short press also KEY_F13/F14
 (OPPO pencil click). hi13: keyboard Super key alone -> KEY_F18 on pipa_pen_buttons (super_alone; Super shortcuts
 stay). The port release v9.2 (2026-11-21) ships hi13.
+hi14: a near pen press is also held as BTN_STYLUS/BTN_STYLUS2 on the virtual device (StarNotes). hi15: a far press
+becomes near when the pen reaches the display before the long press, near window 800 ms, held buttons released on
+disconnect; long press 500 ms (the port release v9.3, 2026-11-21, ships hi15). hi16: near_mode 1 = a near press is the
+page key held for the press, as HyperOS (Notein, StarNote; the ROM sets it per foreground app). hi17: the panel's
+dimming-on command goes out as one DSI batch (it stalled one display commit for 25 ms about 0.5 s after each wake).
+The port release v10 (2026-11-27) ships hi17.
 Branch `oppo` is what the port ships; branch `own` is the same kernel without OPPO's UI First scheduler code.
 
 ## What it is made of
