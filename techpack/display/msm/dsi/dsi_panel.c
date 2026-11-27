@@ -2585,6 +2585,20 @@ static int dsi_panel_parse_cmd_sets_sub(struct dsi_panel_cmd_set *cmd,
 		goto error_free_mem;
 	}
 
+	/*
+	 * pipa (BUGS 213, 2026-11-27): the stock m82 panel DT sends mi,mdss-dsi-dimmingon-command (ESD signal page 0x27
+	 * + CABC dimming page 0x10, 6 short writes) as 4 transfers. In video mode each LP transfer waits for a vertical
+	 * blank, so the dimming work 324 ms after the first backlight held panel_lock for ~25 ms and the next commit
+	 * missed 2 frames on every wake. Send the set as one batch, as Xiaomi's other runtime sets on this panel
+	 * (CABC, pen refresh, insert-black: page switch + writes in one transfer).
+	 */
+	if (type == DSI_CMD_SET_MI_DIMMINGON && packet_count > 1) {
+		u32 k;
+
+		for (k = 0; k < packet_count; k++)
+			cmd->cmds[k].last_command = (k == packet_count - 1);
+	}
+
 	state = utils->get_property(utils->data, cmd_set_state_map[type], NULL);
 	if (!state || !strcmp(state, "dsi_lp_mode")) {
 		cmd->state = DSI_CMD_SET_STATE_LP;
