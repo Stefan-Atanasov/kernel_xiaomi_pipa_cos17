@@ -1,6 +1,6 @@
 # Kernel for the ColorOS 17 port on Xiaomi Pad 6 (pipa)
 
-Kernel `walt-hi17` (Linux 4.19.325; port release v10) for the ColorOS 17 port on the Xiaomi Pad 6 (`pipa`, SM8250 / SD870). `walt-r6` is
+Kernel `walt-hi18` (Linux 4.19.325; port release v10.3) for the ColorOS 17 port on the Xiaomi Pad 6 (`pipa`, SM8250 / SD870). `walt-r6` is
 the beta5 release. r7: keypad input devices only while the keypad is attached (nanosic), no NV MAC wait for Wi-Fi
 (cnss2), `ovnet` virtual netdev for OPPO interconnect network sharing. r8: SukiSU-Ultra builtin `85d3b048` (v4.3.0
 level, manager 41100) with 4.19 compat, susfs priority-uid-filter backport. r8kpm: r8 + KPM (KernelPatch 0.14.0,
@@ -43,7 +43,9 @@ becomes near when the pen reaches the display before the long press, near window
 disconnect; long press 500 ms (the port release v9.3, 2026-11-21, ships hi15). hi16: near_mode 1 = a near press is the
 page key held for the press, as HyperOS (Notein, StarNote; the ROM sets it per foreground app). hi17: the panel's
 dimming-on command goes out as one DSI batch (it stalled one display commit for 25 ms about 0.5 s after each wake).
-The port release v10 (2026-11-27) ships hi17.
+The port release v10 (2026-11-27) ships hi17 (also v10.1 and v10.2). hi18: the keyboard cover reports its touchpad in
+the right unit (HID unit exponent -3 -> -2: the pad is 92 x 54 mm, not 9.2 x 5.4 mm; before, the pointer and the touchpad
+gestures did not move on Android 16). The port release v10.3 (2026-11-29) ships hi18.
 Branch `oppo` is what the port ships; branch `own` is the same kernel without OPPO's UI First scheduler code.
 
 ## What it is made of
