@@ -5997,7 +5997,13 @@ int sde_encoder_vid_wait_for_active(
 		mode = phys->cached_mode;
 		min_ln_cnt = (mode.vtotal - mode.vsync_start) +
 			(mode.vsync_end - mode.vsync_start);
-		active_mark_region = mode.vdisplay + min_ln_cnt - mode.vdisplay / 4;
+		/*
+		 * pipa (BUGS 266): Xiaomi allowed only the first 3/4 of the active area, so a refresh-switch
+		 * commit that arrives in the 60 Hz front porch (where SurfaceFlinger's commits land, ~1-2 ms
+		 * before vsync) waited for the next frame and the switch frame showed one 60 Hz frame late.
+		 * Accept every line after vsync + back porch up to 1/32 frame before the next vsync.
+		 */
+		active_mark_region = mode.vtotal - mode.vtotal / 32;
 		while (retry) {
 			ln_cnt = phys->ops.get_line_count(phys);
 			if ((ln_cnt > min_ln_cnt) && (ln_cnt < active_mark_region))
