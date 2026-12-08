@@ -5143,13 +5143,15 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool is_error)
 			    || dsi_display->panel->mi_cfg.panel_id == 0x4C38314100420400)
 			&& adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
 			mutex_lock(&dsi_display->panel->panel_lock);
-			sde_encoder_vid_wait_for_active(drm_enc);
+			sde_encoder_vid_wait_for_active(drm_enc,
+				dsi_display->panel->mi_cfg.last_fps);
 		}else if (dsi_display && dsi_display->panel
 			&& (dsi_display->panel->mi_cfg.panel_id == 0x4D38324100360200 || dsi_display->panel->mi_cfg.panel_id == 0x4D38324100420200)
 			&& adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
 			SDE_INFO("sde_encoder_vid_wait_for_active\n");
 			mutex_lock(&dsi_display->panel->panel_lock);
-			sde_encoder_vid_wait_for_active(drm_enc);
+			sde_encoder_vid_wait_for_active(drm_enc,
+				dsi_display->panel->mi_cfg.last_fps);
 		}
 	}
 
@@ -5162,7 +5164,8 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool is_error)
 				pr_err("Failed to send DSI_CMD_SET_DISP_PEN_CLEAR command\n");
 			}
 			sde_encoder_wait_for_event(drm_enc,MSM_ENC_VBLANK);
-			sde_encoder_vid_wait_for_active(drm_enc);
+			sde_encoder_vid_wait_for_active(drm_enc,
+				dsi_display->panel->mi_cfg.last_fps);
 		}
 	}
 
@@ -5979,11 +5982,11 @@ struct drm_encoder *sde_encoder_init(
 }
 
 int sde_encoder_vid_wait_for_active(
-			struct drm_encoder *drm_enc)
+			struct drm_encoder *drm_enc, u32 cur_fps)
 {
 	struct drm_display_mode mode;
 	struct sde_encoder_virt *sde_enc = NULL;
-	u32 ln_cnt, min_ln_cnt, active_mark_region;
+	u32 ln_cnt, min_ln_cnt, active_mark_region, cur_vtotal, new_fps;
 	u32 i, retry = 15;
 	if (!drm_enc) {
 		SDE_ERROR("invalid encoder\n");
@@ -6002,8 +6005,13 @@ int sde_encoder_vid_wait_for_active(
 		 * commit that arrives in the 60 Hz front porch (where SurfaceFlinger's commits land, ~1-2 ms
 		 * before vsync) waited for the next frame and the switch frame showed one 60 Hz frame late.
 		 * Accept every line after vsync + back porch up to 1/32 frame before the next vsync.
+		 * hi19u: the frame being scanned still has the OLD mode's length (VFP dfps, same pclk and
+		 * htotal): from 60 Hz the line count runs to 2x the 120 Hz vtotal, so measure against the
+		 * current frame (cached_mode is already the new mode; last_fps is still the old rate).
 		 */
-		active_mark_region = mode.vtotal - mode.vtotal / 32;
+		new_fps = drm_mode_vrefresh(&mode);
+		cur_vtotal = (cur_fps && new_fps) ? mode.vtotal * new_fps / cur_fps : mode.vtotal;
+		active_mark_region = cur_vtotal - cur_vtotal / 32;
 		while (retry) {
 			ln_cnt = phys->ops.get_line_count(phys);
 			if ((ln_cnt > min_ln_cnt) && (ln_cnt < active_mark_region))

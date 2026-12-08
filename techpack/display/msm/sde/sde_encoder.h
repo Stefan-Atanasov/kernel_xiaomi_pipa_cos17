@@ -404,7 +404,7 @@ static inline struct sde_kms *sde_encoder_get_kms(struct drm_encoder *drm_enc)
  * @drm_enc:    Pointer to drm encoder structure
  * @Return:     non zero value if wait timeout occurred
  */
-int sde_encoder_vid_wait_for_active(struct drm_encoder *enc);
+int sde_encoder_vid_wait_for_active(struct drm_encoder *enc, u32 cur_fps);
 
 bool get_sde_encoder_virt_prepare_kickoff(struct drm_connector *connector);
 
