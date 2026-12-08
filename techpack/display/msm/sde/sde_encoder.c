@@ -5163,9 +5163,11 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool is_error)
 			if (rc) {
 				pr_err("Failed to send DSI_CMD_SET_DISP_PEN_CLEAR command\n");
 			}
-			sde_encoder_wait_for_event(drm_enc,MSM_ENC_VBLANK);
-			sde_encoder_vid_wait_for_active(drm_enc,
-				dsi_display->panel->mi_cfg.last_fps);
+			/*
+			 * pipa (BUGS 266, hi19v): Xiaomi waited a whole vblank after PEN_CLEAR, so every 60 -> 144/90
+			 * switch frame showed one 60 Hz frame late (SF then skips a frame). The command goes out in
+			 * the current blanking and the new timing only latches at the next vsync, so kick off now.
+			 */
 		}
 	}
 
