@@ -1,6 +1,6 @@
 # Kernel for the ColorOS 17 port on Xiaomi Pad 6 (pipa)
 
-Kernel `walt-hi19x` (Linux 4.19.325; port release v12) for the ColorOS 17 port on the Xiaomi Pad 6 (`pipa`, SM8250 / SD870). `walt-r6` is
+Kernel `walt-hi20a` (Linux 4.19.325; port release v12.1) for the ColorOS 17 port on the Xiaomi Pad 6 (`pipa`, SM8250 / SD870). `walt-r6` is
 the beta5 release. r7: keypad input devices only while the keypad is attached (nanosic), no NV MAC wait for Wi-Fi
 (cnss2), `ovnet` virtual netdev for OPPO interconnect network sharing. r8: SukiSU-Ultra builtin `85d3b048` (v4.3.0
 level, manager 41100) with 4.19 compat, susfs priority-uid-filter backport. r8kpm: r8 + KPM (KernelPatch 0.14.0,
@@ -49,7 +49,10 @@ gestures did not move on Android 16). The port release v10.3 (2026-11-29) ships 
 switch (VRR) no longer waits a whole frame (the switch window accepts the front porch and is measured on the current frame
 length); hi19v was reverted. hi19w: Bluetooth calls with the tablet as hands-free unit (TERT_TDM_RX_0 port mixer
 SLIM_7_TX). hi19x: touch firmware v25 from the stock HyperOS kernel (was v18): 180 touch reports per second at 90 Hz,
-as on HyperOS. The port release v12 (2026-12-10) ships hi19x.
+as on HyperOS. The port release v12 (2026-12-10) ships hi19x. hi19y/hi19z: the input_boost hrtimer is initialised at boot
+(device_initcall); writing the input boost sysctls before could crash the kernel. hi20a: `/proc/<pid>/reclaim` (QCOM
+per-process reclaim, used by OPPO Osense idle compression) stops its walk when `mmap_lock_is_contended()`: it held the
+app's mmap lock for up to 962 ms while an app open waited in D state. The port release v12.1 (2026-12-10) ships hi20a.
 Branch `oppo` is what the port ships; branch `own` is the same kernel without OPPO's UI First scheduler code.
 
 ## What it is made of
