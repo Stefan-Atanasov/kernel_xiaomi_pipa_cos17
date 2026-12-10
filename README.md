@@ -3,7 +3,7 @@
 Kernel for the [ColorOS 17 port](https://github.com/Stefan-Atanasov/pipa-cos17-port) on the Xiaomi Pad 6 (`pipa`,
 SM8250 / SD870). Linux 4.19.325 with WALT, OPPO's ColorOS kernel features and SukiSU Nova (root, built in).
 
-- **Current:** `walt-hi20a`, shipped with port release v12.1 (2026-12-10).
+- **Current:** `walt-hi20b`, shipped with port release v12.2 (2026-12-10).
 - **Branch:** `oppo` is the only maintained branch (default). Old experiments are archived as tags `archive/*`
   (`archive/own-20261024` = the WALT base without OPPO's UI First code).
 - Per-commit details: `git log`. Port side of each change: `KERNEL.md` in the port repository.
@@ -13,6 +13,7 @@ SM8250 / SD870). Linux 4.19.325 with WALT, OPPO's ColorOS kernel features and Su
 
 | Port release | Kernel |
 |---|---|
+| v12.2 (2026-12-10) | `walt-hi20b` |
 | v12.1 (2026-12-10) | `walt-hi20a` |
 | v12 (2026-12-10) | `walt-hi19x` |
 | v10.3, v10.4, v11 (2026-11-29 to 2026-12-03) | `walt-hi18` |
@@ -25,8 +26,12 @@ SM8250 / SD870). Linux 4.19.325 with WALT, OPPO's ColorOS kernel features and Su
 
 ## Changes by version
 
-**Newest (v12 and v12.1)**
+**Newest (v12, v12.1 and v12.2)**
 
+- hi20b: on a 60 -> 144 Hz switch (60 -> anything but 120) Xiaomi's driver sends the PEN_CLEAR panel command; with
+  the hi19t/u VRR window it landed in the front porch and the NT36532 touch IC reset (all fingers released, ~230 ms
+  firmware reload: a scroll start became a tap). That path uses Xiaomi's stock wait window again; 60 -> 120 keeps the
+  faster window.
 - hi20a: `/proc/<pid>/reclaim` (QCOM per-process reclaim, used by OPPO Osense idle compression) stops its walk when
   `mmap_lock_is_contended()`. Before, it held the app's mmap lock for up to 962 ms while an app open waited.
 - hi19y/hi19z: the input_boost hrtimer is set up at boot (`device_initcall`). Writing the input boost sysctls could
