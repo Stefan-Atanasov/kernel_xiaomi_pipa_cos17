@@ -7,6 +7,7 @@ SM8250 / SD870). Linux 4.19.325 with WALT, OPPO's ColorOS kernel features and Su
 - **Branch:** `oppo` is the only maintained branch (default). Old experiments are archived as tags `archive/*`
   (`archive/own-20261024` = the WALT base without OPPO's UI First code).
 - Per-commit details: `git log`. Port side of each change: `KERNEL.md` in the port repository.
+- AI agents: read [AGENTS.md](AGENTS.md).
 
 ## Which release ships which kernel
 
