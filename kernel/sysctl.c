@@ -455,7 +455,7 @@ static int __init input_boost_timer_init(void)
 	ibtimer.function = &input_boost_timeout;
 	return 0;
 }
-early_initcall(input_boost_timer_init);
+device_initcall(input_boost_timer_init);   /* as oplus_input_boost_init */
 
 static int input_boost_ctrl_handler(struct ctl_table *table, int write, void __user *buffer,
 	size_t *lenp, loff_t *ppos)
