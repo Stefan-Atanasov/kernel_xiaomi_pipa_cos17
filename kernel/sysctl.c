@@ -443,6 +443,20 @@ enum hrtimer_restart input_boost_timeout(struct hrtimer *timer)
 	return HRTIMER_NORESTART;
 }
 
+/*
+ * pipa (BUGS 291 item 3, alioth list 2026-12-10): ibtimer was never initialised (only the separate copy in
+ * sched_assist/sched_assist_slide.c is). A write to /proc/sys/kernel/input_boost_enabled ran hrtimer_cancel and
+ * hrtimer_start on a zeroed timer (NULL base and function): oops. Same init as the slide copy.
+ */
+static int __init input_boost_timer_init(void)
+{
+	intput_boost_duration = INPUT_BOOST_DURATION;
+	hrtimer_init(&ibtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	ibtimer.function = &input_boost_timeout;
+	return 0;
+}
+early_initcall(input_boost_timer_init);
+
 static int input_boost_ctrl_handler(struct ctl_table *table, int write, void __user *buffer,
 	size_t *lenp, loff_t *ppos)
 {
