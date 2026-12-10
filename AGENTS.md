@@ -37,8 +37,7 @@ build scripts and the port docs are in https://github.com/Stefan-Atanasov/pipa-c
 
 1. One commit per change. Message: `<subsystem>: <what changes> (<kernel version>, BUGS <n>)`, for example
    `proc/reclaim: stop the walk when the mm lock is contended (hi20a)`. The body says the cause and the measurement.
-2. Version names: `walt-hiNN` plus a letter for each build (hi19x, hi20a). Test builds keep `-test` out of the
-   shipped name.
+2. Version names: `walt-hiNN` plus a letter for each build (hi19x, hi20a). Each build gets a new letter.
 3. Build: `CLANG=/path/to/clang-r547379 ./build-pipa-cos17.sh` (AOSP clang 20). Pack: `./pack-boot.sh
    out/arch/arm64/boot/Image <release boot.img> boot-new.img`.
 4. Test-boot the trimmed image, check `uname -v`, `dmesg`, touch, display, Wi-Fi, Bluetooth, then the change itself.
