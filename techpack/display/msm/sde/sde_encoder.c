@@ -5150,8 +5150,15 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool is_error)
 			&& adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
 			SDE_INFO("sde_encoder_vid_wait_for_active\n");
 			mutex_lock(&dsi_display->panel->panel_lock);
+			/*
+			 * pipa (BUGS 299): a 60 -> non-120 switch sends PEN_CLEAR below; with the BUGS 266 window the
+			 * command lands in the front porch and the NT36532 touch IC resets (fingers released, ~230 ms
+			 * firmware reload = scroll turns into a tap). Keep Xiaomi's stock window (cur_fps 0) there.
+			 */
 			sde_encoder_vid_wait_for_active(drm_enc,
-				dsi_display->panel->mi_cfg.last_fps);
+				(dsi_display->panel->mi_cfg.last_fps == 60 &&
+				 adj_mode.timing.refresh_rate != 120) ?
+				0 : dsi_display->panel->mi_cfg.last_fps);
 		}
 	}
 
@@ -5164,8 +5171,7 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool is_error)
 				pr_err("Failed to send DSI_CMD_SET_DISP_PEN_CLEAR command\n");
 			}
 			sde_encoder_wait_for_event(drm_enc,MSM_ENC_VBLANK);
-			sde_encoder_vid_wait_for_active(drm_enc,
-				dsi_display->panel->mi_cfg.last_fps);
+			sde_encoder_vid_wait_for_active(drm_enc, 0);
 		}
 	}
 
@@ -6011,7 +6017,10 @@ int sde_encoder_vid_wait_for_active(
 		 */
 		new_fps = drm_mode_vrefresh(&mode);
 		cur_vtotal = (cur_fps && new_fps) ? mode.vtotal * new_fps / cur_fps : mode.vtotal;
-		active_mark_region = cur_vtotal - cur_vtotal / 32;
+		if (cur_fps)
+			active_mark_region = cur_vtotal - cur_vtotal / 32;
+		else	/* stock Xiaomi window (BUGS 299: PEN_CLEAR path) */
+			active_mark_region = mode.vdisplay + min_ln_cnt - mode.vdisplay / 4;
 		while (retry) {
 			ln_cnt = phys->ops.get_line_count(phys);
 			if ((ln_cnt > min_ln_cnt) && (ln_cnt < active_mark_region))
