@@ -53,7 +53,8 @@ as on HyperOS. The port release v12 (2026-12-10) ships hi19x. hi19y/hi19z: the i
 (device_initcall); writing the input boost sysctls before could crash the kernel. hi20a: `/proc/<pid>/reclaim` (QCOM
 per-process reclaim, used by OPPO Osense idle compression) stops its walk when `mmap_lock_is_contended()`: it held the
 app's mmap lock for up to 962 ms while an app open waited in D state. The port release v12.1 (2026-12-10) ships hi20a.
-Branch `oppo` is what the port ships; branch `own` is the same kernel without OPPO's UI First scheduler code.
+Branch `oppo` is what the port ships (the only maintained branch). The former branch `own` (the walt base without OPPO's
+UI First scheduler code, an experiment frozen on 2026-10-24) is archived as tag `archive/own-20261024`.
 
 ## What it is made of
 
